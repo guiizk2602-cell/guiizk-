@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Rifa Online</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<style>
+body{
+  margin:0;
+  background: radial-gradient(circle at top,#1a1a1a,#000);
+  color:#fff;
+  font-family:Segoe UI,Arial;
+  text-align:center;
+}
+
+header{padding:20px}
+h1{font-size:32px}
+.info{color:#aaa;margin-bottom:10px}
+
+button{
+  padding:12px 20px;
+  border:none;
+  border-radius:10px;
+  background:#2ecc71;
+  color:#000;
+  font-weight:bold;
+  cursor:pointer;
+  margin:10px;
+}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(70px,1fr));
+  gap:14px;
+  padding:20px;
+  max-width:900px;
+  margin:auto;
+}
+
+.num{
+  background:#1b1b1b;
+  border:1px solid #333;
+  border-radius:14px;
+  padding:20px 10px;
+  font-size:18px;
+  cursor:pointer;
+  transition:.2s;
+}
+
+.num:hover{transform:translateY(-3px)}
+
+.vendido{
+  background:linear-gradient(135deg,#2ecc71,#27ae60);
+  color:#000;
+}
+
+.nome{
+  display:block;
+  font-size:11px;
+  margin-top:5px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🎉 Rifa Online</h1>
+  <div class="info">Escolha um número disponível</div>
+  <button onclick="sortear()">🎲 Sortear Número</button>
+  <div id="resultado"></div>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<script>
+// 👉 CONFIG FIREBASE
+const firebaseConfig = {
+  apiKey: "SUA_API_KEY",
+  authDomain: "SEU_DOMINIO",
+  projectId: "SEU_PROJECT_ID"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+const grid = document.getElementById("grid");
+const resultado = document.getElementById("resultado");
+
+// Criar números
+for(let i=1;i<=100;i++){
+  const div = document.createElement("div");
+  div.className = "num";
+  div.id = "n"+i;
+  div.innerText = i;
+  div.onclick = ()=> escolher(i);
+  grid.appendChild(div);
+}
+
+// Atualização em tempo real
+db.collection("rifa").onSnapshot(snap=>{
+  document.querySelectorAll(".num").forEach(d=>{
+    d.classList.remove("vendido");
+    d.innerHTML = d.id.replace("n","");
+  });
+
+  snap.forEach(doc=>{
+    const i = doc.id;
+    const nome = doc.data().nome;
+    const d = document.getElementById("n"+i);
+    d.classList.add("vendido");
+    d.innerHTML = i+<span class="nome">${nome}</span>;
+  });
+});
+
+// Escolher número
+function escolher(i){
+  const ref = db.collection("rifa").doc(String(i));
+
+  ref.get().then(doc=>{
+    if(doc.exists){
+      alert("Esse número já foi escolhido!");
+    }else{
+      const nome = prompt("Seu nome:");
+      if(nome){
+        ref.set({nome:nome});
+      }
+    }
+  });
+}
+
+// 🎲 SORTEIO
+function sortear(){
+  db.collection("rifa").get().then(snap=>{
+    if(snap.empty){
+      alert("Nenhum número vendido ainda!");
+      return;
+    }
+
+    const vendidos = [];
+    snap.forEach(doc=>{
+      vendidos.push({num:doc.id,nome:doc.data().nome});
+    });
+
+    const vencedor = vendidos[Math.floor(Math.random()*vendidos.length)];
+
+    resultado.innerHTML = `
+      <h2>🎉 Número sorteado: ${vencedor.num}</h2>
+      <p>Ganhador: <b>${vencedor.nome}</b></p>
+    `;
+  });
+}
+</script>
+
+</body>
+</html>
